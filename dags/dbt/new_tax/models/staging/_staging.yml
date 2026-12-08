@@ -1,0 +1,126 @@
+version: 2
+
+models:
+  - name: stg_produtos
+    description: Produtos deduplicados pela versão mais recente.
+    columns:
+      - name: produto_id
+        data_tests: [unique, not_null]
+      - name: ncm
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "length(ncm) = 8"
+
+  - name: stg_participantes
+    description: Fornecedores e clientes deduplicados.
+    columns:
+      - name: participante_id
+        data_tests: [unique, not_null]
+      - name: tipo
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["fornecedor", "cliente"]
+      - name: regime_tributario
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["simples", "presumido", "real"]
+      - name: uf
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('ufs')
+                field: uf
+
+  - name: stg_precos
+    description: Histórico de preços tipado.
+    columns:
+      - name: preco_id
+        data_tests: [unique, not_null]
+      - name: produto_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_produtos')
+                field: produto_id
+              config:
+                severity: warn
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "vigencia_fim is null or vigencia_fim >= vigencia_inicio"
+
+  - name: stg_notas_fiscais
+    description: Cabeçalhos de NF-e com competência derivada da emissão.
+    columns:
+      - name: nf_id
+        data_tests: [unique, not_null]
+      - name: chave_acesso
+        data_tests:
+          - unique
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "length(chave_acesso) = 44"
+      - name: tipo
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["entrada", "saida"]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["autorizada", "cancelada", "denegada"]
+
+  - name: stg_itens_nota
+    description: Itens de NF-e com tributos legado e novos achatados. Incremental por _ingerido_em.
+    columns:
+      - name: item_id
+        data_tests: [unique, not_null]
+      - name: nf_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_notas_fiscais')
+                field: nf_id
+              config:
+                severity: warn
+      - name: produto_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_produtos')
+                field: produto_id
+              config:
+                severity: warn
+      - name: valor_liquido_cent
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+
+  - name: stg_pagamentos
+    description: Pagamentos com dados de split payment. Incremental por _ingerido_em.
+    columns:
+      - name: pagamento_id
+        data_tests: [unique, not_null]
+      - name: metodo
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["pix", "boleto", "cartao", "ted"]
+      - name: split_modalidade
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["inteligente", "simplificado", "superinteligente"]
+      - name: nf_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_notas_fiscais')
+                field: nf_id
+              config:
+                severity: warn

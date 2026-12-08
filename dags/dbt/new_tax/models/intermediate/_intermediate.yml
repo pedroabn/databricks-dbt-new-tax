@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: int_itens_tributados
+    description: >
+      Itens de notas autorizadas enriquecidos com produto, emitente, alíquotas de referência do ano
+      e redução do regime específico. Separa crédito (entradas de emitente regular), crédito glosado
+      (entradas de emitente no Simples sem opção pelo regime regular) e débito (saídas).
+    columns:
+      - name: item_id
+        data_tests: [unique, not_null]
+      - name: tributo_novo_esperado_cent
+        description: Recalculo de CBS+IBS com a alíquota de referência do seed, para auditar o destaque na nota.
+
+  - name: int_apuracao_mensal
+    description: >
+      Apuração não cumulativa de CBS/IBS por competência. saldo_credor_cent usa a recorrência
+      S_t = max(0, S_t-1 + crédito - débito + retido), resolvida por soma de prefixo.
+    columns:
+      - name: competencia
+        data_tests: [unique, not_null]
+
+  - name: int_preco_vigente
+    description: Preço vigente hoje por produto e UF.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [produto_id, uf]
+
+  - name: int_carga_legado_produto
+    description: Carga efetiva de ICMS, PIS/Cofins e IPI sobre a receita líquida das saídas, por produto e UF.
+
+  - name: int_conciliacao_split
+    description: Confronta o tributo destacado nas notas de saída com o valor retido pelo split payment.
+    columns:
+      - name: nf_id
+        data_tests: [unique, not_null]
+      - name: status_split
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["sem_pagamento", "sem_split", "retencao_excedente", "integral", "parcial"]

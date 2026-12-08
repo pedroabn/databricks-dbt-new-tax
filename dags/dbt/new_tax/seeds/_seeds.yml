@@ -1,0 +1,21 @@
+version: 2
+
+seeds:
+  - name: aliquotas_transicao
+    description: >
+      Cronograma da transição da reforma tributária (EC 132/2023 e LC 214/2025). 2026 usa as alíquotas
+      de teste; de 2027 em diante a CBS e o IBS cheios são ESTIMATIVAS de referência, revisar quando o
+      Senado e o Comitê Gestor publicarem as alíquotas oficiais.
+    columns:
+      - name: ano
+        data_tests: [unique, not_null]
+  - name: reducoes_regime
+    description: Reduções de alíquota por regime específico (simplificado).
+    columns:
+      - name: regime_especifico
+        data_tests: [unique, not_null]
+  - name: ufs
+    description: Unidades federativas e regiões.
+    columns:
+      - name: uf
+        data_tests: [unique, not_null]
