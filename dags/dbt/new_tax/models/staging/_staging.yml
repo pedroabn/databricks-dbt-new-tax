@@ -95,7 +95,9 @@ models:
   - name: stg_itens_nota
     description: >
       Itens com tributos achatados. Alíquotas em pontos percentuais (_pct). ibs_cent = IBS UF + IBS municipal.
-      tributos_novos é nulo só para emitente do Simples em 2026. Incremental por _ingerido_em.
+      tributos_novos é nulo só para emitente do Simples em 2026. Incremental: relê o lote mais recente
+      (_ingerido_em >= max, porque o timestamp pode repetir entre cargas) e o merge por item_id deixa a
+      releitura idempotente. O not exists por _emitted_at impede que uma versão atrasada sobrescreva a mais nova.
     columns:
       - name: item_id
         data_tests: [unique, not_null]
@@ -118,7 +120,9 @@ models:
                 severity: warn
 
   - name: stg_pagamentos
-    description: Pagamentos com dados do split payment. Incremental por _ingerido_em.
+    description: >
+      Pagamentos com dados do split payment. data_pagamento é a data fiscal (-03:00). Mesmo incremento de
+      stg_itens_nota: relê o lote mais recente e descarta versão atrasada com _emitted_at menor.
     columns:
       - name: pagamento_id
         data_tests: [unique, not_null]

@@ -11,11 +11,6 @@ with novos as (
     select *
     from {{ ref('brz_itens_nota') }}
     {% if is_incremental() %}
-    {#
-        >= e não >: o lote mais recente é relido a cada execução. _ingerido_em pode repetir
-        entre cargas e com > as linhas empatadas com o máximo seriam puladas. A releitura é
-        idempotente porque o merge é por item_id.
-    #}
     where _ingerido_em >= (select coalesce(max(_ingerido_em), timestamp'1900-01-01') from {{ this }})
     {% endif %}
 ),
@@ -64,12 +59,6 @@ tipado as (
 select *
 from tipado
 {% if is_incremental() %}
-{#
-    O merge sobrescreve por item_id sem olhar _emitted_at. Uma versão antiga que chegue
-    atrasada (lote posterior, _emitted_at menor) sobrescreveria a mais nova; o anti-filtro
-    abaixo descarta esse caso. Os stg não incrementais não precisam disso porque ordenam
-    por _emitted_at desc sobre a base inteira.
-#}
 where not exists (
     select 1
     from {{ this }} as atual

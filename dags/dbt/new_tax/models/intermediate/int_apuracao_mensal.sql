@@ -48,13 +48,6 @@ limites as (
 ),
 
 competencias as (
-    {#
-        Eixo mensal denso. Antes a série era só o union das competências com movimento, então
-        um mês sem débito, crédito nem retenção não existia: a contagem de meses consecutivos
-        em saldo credor (fct_apuracao_mensal) emendava por cima do buraco e podia disparar o
-        alerta de acúmulo com meses que não são consecutivos no calendário.
-        O filtro em "limites" garante fim >= inicio; sem movimento, fim é nulo e a série fica vazia.
-    #}
     select explode(sequence(inicio, fim, interval 1 month)) as competencia
     from limites
     where fim is not null

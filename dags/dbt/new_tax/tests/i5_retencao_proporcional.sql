@@ -5,11 +5,6 @@ with tributo as (
 ),
 
 por_parcela as (
-    {#
-        nullif no denominador: sob ANSI mode (padrão no SQL warehouse) dividir por zero é erro
-        e derrubaria o teste em vez de aprovar ou reprovar. Nota com total zero e pagamento já
-        é capturada pelo i4.
-    #}
     select 'parcela' as escopo, p.pagamento_id as id
     from {{ ref('stg_pagamentos') }} as p
     inner join {{ ref('stg_notas_fiscais') }} as n on p.nf_id = n.nf_id

@@ -35,11 +35,6 @@ def test_bronze_antes_da_transformacao(dagbag):
 
 
 def test_testes_de_varios_pais_sao_destacados(dagbag):
-    """
-    manifesto_contagens depende dos 7 brz_*. Sem should_detach_multiple_parents_tests, o Cosmos
-    embute o teste no 'dbt test --select <pai>' de cada pai (indirect selection eager) e ele roda
-    antes dos outros pais existirem. Com a flag, vira uma task própria a jusante de todos.
-    """
     dag = dagbag.dags[DAG_ID]
     destacados = [t for t in dag.tasks if t.task_id.endswith("manifesto_contagens_test")]
     assert len(destacados) == 1, f"tasks encontradas: {sorted(t.task_id for t in dag.tasks)}"
