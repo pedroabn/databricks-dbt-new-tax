@@ -25,10 +25,6 @@ base as (
         coalesce(c.carga_icms, 0) as carga_icms,
         coalesce(c.carga_pis_cofins, 0) as carga_pis_cofins,
         coalesce(c.carga_ipi, 0) as carga_ipi,
-        {#
-            carga_* é fração do próprio preço (tributo / valor líquido do item), porque ICMS e
-            PIS/Cofins são por dentro. Tirar a carga é multiplicar por (1 - carga).
-        #}
         pr.preco_venda_cent * (1 - coalesce(c.carga_icms, 0) - coalesce(c.carga_pis_cofins, 0)) as preco_sem_tributo_cent
     from precos as pr
     left join carga as c on pr.produto_id = c.produto_id and pr.uf = c.uf
@@ -52,12 +48,6 @@ projetado as (
 reconstituido as (
     select
         *,
-        {#
-            Recompor tributo por dentro é gross-up: ele incide sobre o preço que ele mesmo
-            forma, então divide-se por (1 - carga), não se multiplica por carga. Multiplicar
-            não é o inverso de tirar e deixava a vigência de 2026 (fator 1, PIS/Cofins
-            vigentes) ~7% abaixo do preço atual, viesando toda a projeção.
-        #}
         {{ safe_div('preco_sem_tributo_cent', '1 - carga_por_dentro') }} as preco_com_legado_cent
     from projetado
 ),
@@ -66,9 +56,7 @@ componentes as (
     select
         *,
         preco_com_legado_cent - preco_sem_tributo_cent as tributo_por_dentro_cent,
-        {# IPI é por fora e carga_ipi foi medida sobre o valor líquido do item, que já traz ICMS e PIS/Cofins #}
         preco_com_legado_cent * carga_ipi_vigente as ipi_cent,
-        {# base do IBS/CBS é a vbc do contrato: bruto - desconto - ICMS - PIS - Cofins #}
         preco_sem_tributo_cent * aliq_ibs_cbs as tributo_novo_cent
     from reconstituido
 ),

@@ -1,0 +1,31 @@
+version: 2
+
+macros:
+  - name: data_fiscal
+    description: >
+      Data civil do evento no fuso do contrato (offset fixo -03:00, docs/CONTRATO.md seção 1). O from_json
+      guarda o instante e a sessão do warehouse é UTC, então cast(ts as date) empurrava eventos das 21:00
+      em diante para o dia seguinte e quebrava a I1 na virada de 2027 e a I7 no início do split.
+      convert_timezone recebe o instante, então o resultado não depende do fuso da sessão. Offset fixo
+      em vez de America/Sao_Paulo porque é o que o contrato fixa.
+    arguments:
+      - name: coluna
+        type: timestamp
+        description: Coluna TIMESTAMP vinda do from_json.
+
+  - name: bronze_tipado
+    description: >
+      Lê <entidade>_raw e aplica from_json com o schema explícito do contrato. O incremento é por arquivo
+      (anti join em _arquivo_origem), não por _ingerido_em: current_timestamp() do COPY INTO pode repetir
+      entre cargas e "> max" pularia linhas empatadas. COPY INTO comita arquivo por arquivo, então
+      "arquivo nunca visto" é o recorte exato e idempotente.
+    arguments:
+      - name: entidade
+        type: string
+        description: Nome da entidade do contrato.
+
+  - name: safe_div
+    description: Divisão que devolve nulo quando o denominador é zero ou nulo; numerador e denominador vão entre parênteses.
+
+  - name: half_up
+    description: Arredonda para centavo inteiro com HALF_UP via DECIMAL (round do Spark em decimal é HALF_UP).

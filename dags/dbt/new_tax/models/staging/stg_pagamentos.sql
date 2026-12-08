@@ -11,7 +11,6 @@ with novos as (
     select *
     from {{ ref('brz_pagamentos') }}
     {% if is_incremental() %}
-    {# ver stg_itens_nota: >= protege contra _ingerido_em repetido; o merge garante idempotência #}
     where _ingerido_em >= (select coalesce(max(_ingerido_em), timestamp'1900-01-01') from {{ this }})
     {% endif %}
 ),
@@ -43,7 +42,6 @@ tipado as (
 select *
 from tipado
 {% if is_incremental() %}
-{# ver stg_itens_nota: versão atrasada não pode sobrescrever a mais nova #}
 where not exists (
     select 1
     from {{ this }} as atual
