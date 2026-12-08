@@ -9,3 +9,7 @@ airflow-webserver.pid
 webserver_config.py
 airflow.cfg
 airflow.db
+dags/dbt/new_tax/target/
+dags/dbt/new_tax/dbt_packages/
+dags/dbt/new_tax/logs/
+dags/dbt/new_tax/.user.yml

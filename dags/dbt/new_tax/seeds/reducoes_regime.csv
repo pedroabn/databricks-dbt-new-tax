@@ -1,0 +1,6 @@
+regime_especifico,reducao_pct,descricao
+cesta_basica,1.0000,Cesta Basica Nacional com aliquota zero
+saude,0.6000,Servicos e dispositivos de saude
+educacao,0.6000,Servicos de educacao
+reducao_60,0.6000,Demais itens com reducao de 60%
+reducao_30,0.3000,Profissionais regulamentados

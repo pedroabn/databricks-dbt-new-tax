@@ -1,0 +1,52 @@
+name: new_tax
+version: "1.0.0"
+config-version: 2
+profile: new_tax
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  landing_volume: "/Volumes/{{ env_var('DBT_CATALOG', 'new_tax') }}/landing/raw"
+  ingest_pattern: "*/*.json*"
+  entidades: ["produtos", "participantes", "precos", "notas_fiscais", "itens_nota", "pagamentos"]
+  ano_inicio_transicao: 2026
+  ano_fim_transicao: 2033
+  meses_alerta_acumulo: 3
+
+models:
+  new_tax:
+    +file_format: delta
+    staging:
+      +schema: silver
+      +materialized: table
+    intermediate:
+      +schema: silver
+      +materialized: view
+    marts:
+      +schema: gold
+      +materialized: table
+
+seeds:
+  new_tax:
+    +schema: silver
+    aliquotas_transicao:
+      +column_types:
+        ano: int
+        cbs_aliq: decimal(9,6)
+        ibs_uf_aliq: decimal(9,6)
+        ibs_mun_aliq: decimal(9,6)
+        fator_icms_iss: decimal(9,6)
+        pis_cofins_vigente: boolean
+    reducoes_regime:
+      +column_types:
+        reducao_pct: decimal(9,4)
+
+tests:
+  new_tax:
+    +store_failures: false

@@ -1,45 +1,77 @@
-Overview
-========
+# databricks-dbt-new-tax
 
-Welcome to Astronomer! This project was generated after you ran 'astro dev init' using the Astronomer CLI. This readme describes the contents of the project, as well as how to run Apache Airflow on your local machine.
+Projeto aberto de analytics engineering: pipeline medalhão em **Databricks Free Edition** (Unity Catalog), transformado com **dbt** e orquestrado por **Airflow (Astro CLI + Cosmos)**, sobre o caso de uma empresa ajustando sua supply chain à **reforma tributária** (CBS/IBS, transição do ICMS até 2033 e split payment).
 
-Project Contents
-================
+Inspirado no primeiro projeto do curso [Real End-to-End dbt Project on Databricks + GitHub](https://www.youtube.com/watch?v=wkPWU3uwYKg). O vídeo usa o dbt Cloud; aqui o dbt Core roda dentro do Airflow.
 
-Your Astro project contains the following files and folders:
+## Pergunta de negócio
 
-- dags: This folder contains the Python files for your Airflow DAGs. By default, this directory includes one example DAG:
-    - `example_astronauts`: This DAG shows a simple ETL pipeline example that queries the list of astronauts currently in space from the Open Notify API and prints a statement for each astronaut. The DAG uses the TaskFlow API to define tasks in Python, and dynamic task mapping to dynamically print a statement for each astronaut. For more on how this DAG works, see our [Getting started tutorial](https://www.astronomer.io/docs/learn/get-started-with-airflow).
-- Dockerfile: This file contains a versioned Astro Runtime Docker image that provides a differentiated Airflow experience. If you want to execute other commands or overrides at runtime, specify them here.
-- include: This folder contains any additional files that you want to include as part of your project. It is empty by default.
-- packages.txt: Install OS-level packages needed for your project by adding them to this file. It is empty by default.
-- requirements.txt: Install Python packages needed for your project by adding them to this file. It is empty by default.
-- plugins: Add custom or community plugins for your project to this file. It is empty by default.
-- airflow_settings.yaml: Use this local-only file to specify Airflow Connections, Variables, and Pools instead of entering them in the Airflow UI as you develop DAGs in this project.
+Com o split payment retendo CBS/IBS na liquidação e o crédito amplo da não cumulatividade, a empresa precisa:
 
-Deploy Your Project Locally
-===========================
+1. Registrar preços e projetar o **preço final** de cada produto ano a ano da transição, sem embutir tributo sobre tributo.
+2. Apurar mensalmente débito, crédito e retenção, detectando **acúmulo de saldo credor**.
+3. Conciliar o tributo destacado em nota com o que foi **retido no split payment**.
 
-Start Airflow on your local machine by running 'astro dev start'.
+## Arquitetura
 
-This command will spin up five Docker containers on your machine, each for a different Airflow component:
+```
+Volume UC  /Volumes/new_tax/landing/raw/<entidade>/dt=YYYY-MM-DD/*.json
+   │  COPY INTO (idempotente por arquivo, macro ingest_bronze)
+   ▼
+bronze   Delta, schema inferido + _arquivo_origem, _ingerido_em
+   │  dbt staging (tipagem, dedupe por _event_id, structs achatados)
+   ▼
+silver   stg_* (incremental merge nos fatos grandes) + int_* (regras tributárias)
+   │  dbt marts
+   ▼
+gold     dim_*, fct_*, mart_*
+```
 
-- Postgres: Airflow's Metadata Database
-- Scheduler: The Airflow component responsible for monitoring and triggering tasks
-- DAG Processor: The Airflow component responsible for parsing DAGs
-- API Server: The Airflow component responsible for serving the Airflow UI and API
-- Triggerer: The Airflow component responsible for triggering deferred tasks
+| camada | modelos |
+|---|---|
+| staging | `stg_produtos`, `stg_participantes`, `stg_precos`, `stg_notas_fiscais`, `stg_itens_nota`, `stg_pagamentos` |
+| intermediate | `int_itens_tributados`, `int_apuracao_mensal`, `int_preco_vigente`, `int_carga_legado_produto`, `int_conciliacao_split` |
+| marts | `dim_produto`, `dim_participante`, `dim_calendario`, `fct_itens_nota`, `fct_pagamentos`, `fct_apuracao_mensal`, `mart_recebimentos_mensais`, `mart_preco_final_projetado` |
+| seeds | `aliquotas_transicao`, `reducoes_regime`, `ufs` |
 
-When all five containers are ready the command will open the browser to the Airflow UI at http://localhost:8080/. You should also be able to access your Postgres Database at 'localhost:5432/postgres' with username 'postgres' and password 'postgres'.
+Schemas por target: em `prod` são `bronze`, `silver`, `gold`; em `dev`/`ci` recebem prefixo (`dev_pedro_silver`, `ci_pr_12_gold`).
 
-Note: If you already have either of the above ports allocated, you can either [stop your existing Docker containers or change the port](https://www.astronomer.io/docs/astro/cli/troubleshoot-locally#ports-are-not-available-for-my-local-airflow-webserver).
+O contrato dos JSON de entrada está em [docs/contrato_mock_json.md](docs/contrato_mock_json.md).
 
-Deploy Your Project to Astronomer
-=================================
+## Setup
 
-If you have an Astronomer account, pushing code to a Deployment on Astronomer is simple. For deploying instructions, refer to Astronomer documentation: https://www.astronomer.io/docs/astro/deploy-code/
+1. Databricks Free Edition: crie um SQL warehouse (2X-Small), um PAT e o catálogo `new_tax`.
+2. `cp .env.example .env` e preencha host, http path e token.
+3. `astro dev start` sobe o Airflow em http://localhost:8080.
+4. Primeira vez: `astro dev bash` e, dentro de `dags/dbt/new_tax`, rode `../../../dbt_venv/bin/dbt run-operation setup_landing` para criar o schema `landing` e o Volume `raw`.
+5. Suba os JSON do mock no Volume e dispare a DAG `new_tax_medalhao`.
 
-Contact
-=======
+Desenvolvimento local sem Airflow:
 
-The Astronomer CLI is maintained with love by the Astronomer team. To report a bug or suggest a change, reach out to our support.
+```bash
+pip install -r dbt-requirements.txt
+cd dags/dbt/new_tax
+export DBT_PROFILES_DIR=. DBT_TARGET=dev
+dbt deps && dbt run-operation ingest_bronze_all && dbt build
+```
+
+## CI/CD
+
+Mesmo fluxo do vídeo: **uma branch por feature, PR, merge na main, produção só lê a main**.
+
+| quando | o quê |
+|---|---|
+| PR para `main` | `astro dev pytest` (integridade da DAG) e `dbt build` no schema `ci_pr_<n>` com uma amostra (`dt=2026-01-0[1-3]`), depois os schemas do PR são apagados |
+| merge na `main` | `dbt docs generate --static` publicado no GitHub Pages |
+| produção | Airflow local rodando a partir da `main` (`git pull && astro dev restart`), agendado diariamente às 06:00 |
+
+Secrets do repositório: `DATABRICKS_HOST`, `DATABRICKS_HTTP_PATH`, `DATABRICKS_TOKEN`. Ative o Pages em *Settings → Pages → Source: GitHub Actions*.
+
+## Limites do Free Edition
+
+Só serverless, um SQL warehouse 2X-Small e quota diária de uso: se estourar, o compute para até o dia seguinte. Por isso o CI roda sobre amostra e os fatos grandes são incrementais.
+
+## Fora do escopo (por ora)
+
+- Semantic Layer do vídeo (`dbt sl` exige dbt Cloud).
+- Alíquotas de 2027 em diante são estimativas de referência; ver `seeds/aliquotas_transicao.csv`.

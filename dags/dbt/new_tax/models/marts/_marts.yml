@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: dim_produto
+    description: Dimensão de produtos com o percentual de redução de alíquota do regime específico.
+    columns:
+      - name: produto_id
+        data_tests: [unique, not_null]
+
+  - name: dim_participante
+    description: Dimensão de fornecedores e clientes com região e indicador de crédito integral.
+    columns:
+      - name: participante_id
+        data_tests: [unique, not_null]
+
+  - name: dim_calendario
+    description: Calendário diário do período de transição com as alíquotas de referência do ano.
+    columns:
+      - name: data
+        data_tests: [unique, not_null]
+
+  - name: fct_itens_nota
+    description: Fato no grão de item de nota autorizada, com tributos legado, novos, crédito e débito.
+    columns:
+      - name: item_id
+        data_tests: [unique, not_null]
+      - name: produto_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_produto')
+                field: produto_id
+              config:
+                severity: warn
+
+  - name: fct_pagamentos
+    description: Fato no grão de pagamento, com valor retido no split e prazo de repasse.
+    columns:
+      - name: pagamento_id
+        data_tests: [unique, not_null]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "tributo_retido_cent <= valor_pago_cent"
+
+  - name: mart_recebimentos_mensais
+    description: Recebimentos de vendas por mês e método de pagamento, com o quanto ficou retido no split.
+    columns:
+      - name: competencia_pagamento
+        data_tests: [unique, not_null]
+
+  - name: fct_apuracao_mensal
+    description: >
+      Apuração mensal de CBS/IBS com saldo credor acumulado e alerta quando a empresa fica credora por
+      var('meses_alerta_acumulo') meses seguidos, sinal de acúmulo de crédito a pedir ressarcimento.
+    columns:
+      - name: competencia
+        data_tests: [unique, not_null]
+      - name: saldo_credor_cent
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+
+  - name: mart_preco_final_projetado
+    description: >
+      Projeção do preço final por produto, UF e ano da transição (2026 a 2033). Parte do preço vigente,
+      retira a carga legada efetiva (por dentro), reaplica o que resta do ICMS e PIS/Cofins no ano e
+      soma CBS/IBS por fora com a redução do regime. Simplificação didática: margem constante.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [produto_id, uf, ano]
