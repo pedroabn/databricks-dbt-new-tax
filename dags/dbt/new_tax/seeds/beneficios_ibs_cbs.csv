@@ -1,0 +1,5 @@
+beneficio_ibs_cbs,reducao_pct,cst_ibs_cbs,cclass_trib,descricao
+nenhum,0,000,000001,Sem beneficio
+aliquota_zero_cesta_basica,100,200,200003,Cesta Basica Nacional com aliquota zero
+reducao_60,60,200,200032,Reducao de 60% (medicamentos e afins)
+reducao_30,30,200,,Profissionais regulamentados (nao gerado no mock)

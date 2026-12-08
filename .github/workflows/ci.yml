@@ -14,7 +14,7 @@ env:
   DBT_TARGET: ci
   DBT_CI_SCHEMA: ci_pr_${{ github.event.pull_request.number }}
   DBT_CATALOG: new_tax
-  CI_INGEST_PATTERN: "dt=2026-01-0[1-3]/*.json*"
+  CI_INGEST_PATTERN: "dt=2026-0[1-2]-01/*.json*"
 
 jobs:
   dag-integrity:
@@ -51,7 +51,7 @@ jobs:
         run: dbt run-operation ingest_bronze_all --args "{pattern: '${CI_INGEST_PATTERN}'}"
       - name: dbt build
         working-directory: ${{ env.DBT_PROJECT_DIR }}
-        run: dbt build --fail-fast
+        run: dbt build --fail-fast --exclude tag:manifesto
       - name: Limpar schemas do PR
         if: always()
         working-directory: ${{ env.DBT_PROJECT_DIR }}

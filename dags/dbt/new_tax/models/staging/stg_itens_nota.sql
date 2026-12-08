@@ -9,7 +9,7 @@
 
 with novos as (
     select *
-    from {{ source('bronze', 'itens_nota') }}
+    from {{ ref('brz_itens_nota') }}
     {% if is_incremental() %}
     where _ingerido_em > (select coalesce(max(_ingerido_em), timestamp'1900-01-01') from {{ this }})
     {% endif %}
@@ -20,29 +20,36 @@ origem as (
 )
 
 select
-    cast(item_id as string) as item_id,
-    cast(nf_id as string) as nf_id,
-    cast(n_item as int) as n_item,
-    cast(produto_id as string) as produto_id,
-    cast(quantidade as decimal(18, 4)) as quantidade,
-    cast(valor_unitario_cent as bigint) as valor_unitario_cent,
-    cast(valor_bruto_cent as bigint) as valor_bruto_cent,
-    cast(coalesce(desconto_cent, 0) as bigint) as desconto_cent,
-    cast(valor_bruto_cent as bigint) - cast(coalesce(desconto_cent, 0) as bigint) as valor_liquido_cent,
-    cast(tributos_legado.icms_aliq as decimal(9, 6)) as icms_aliq,
-    cast(coalesce(tributos_legado.icms_cent, 0) as bigint) as icms_cent,
-    cast(coalesce(tributos_legado.icms_st_cent, 0) as bigint) as icms_st_cent,
-    cast(coalesce(tributos_legado.pis_cent, 0) as bigint) as pis_cent,
-    cast(coalesce(tributos_legado.cofins_cent, 0) as bigint) as cofins_cent,
-    cast(coalesce(tributos_legado.ipi_cent, 0) as bigint) as ipi_cent,
-    cast(tributos_novos.cbs_aliq as decimal(9, 6)) as cbs_aliq,
-    cast(coalesce(tributos_novos.cbs_cent, 0) as bigint) as cbs_cent,
-    cast(tributos_novos.ibs_uf_aliq as decimal(9, 6)) as ibs_uf_aliq,
-    cast(tributos_novos.ibs_mun_aliq as decimal(9, 6)) as ibs_mun_aliq,
-    cast(coalesce(tributos_novos.ibs_cent, 0) as bigint) as ibs_cent,
-    cast(coalesce(tributos_novos.is_cent, 0) as bigint) as is_cent,
-    cast(tributos_novos.reducao_aliq_pct as decimal(9, 4)) as reducao_aliq_pct,
-    cast(tributos_novos.cst_ibs_cbs as string) as cst_ibs_cbs,
-    cast(tributos_novos.cclass_trib as string) as cclass_trib,
+    item_id,
+    nf_id,
+    n_item,
+    produto_id,
+    quantidade,
+    valor_unitario_cent,
+    valor_bruto_cent,
+    coalesce(desconto_cent, 0) as desconto_cent,
+    valor_bruto_cent - coalesce(desconto_cent, 0) as valor_liquido_cent,
+    valor_total_item_cent,
+    tributos_legado.icms_aliq as icms_aliq_pct,
+    coalesce(tributos_legado.icms_cent, 0) as icms_cent,
+    coalesce(tributos_legado.icms_st_cent, 0) as icms_st_cent,
+    coalesce(tributos_legado.pis_cent, 0) as pis_cent,
+    coalesce(tributos_legado.cofins_cent, 0) as cofins_cent,
+    coalesce(tributos_legado.ipi_cent, 0) as ipi_cent,
+    tributos_novos is not null as tem_tributos_novos,
+    tributos_novos.cst_ibs_cbs as cst_ibs_cbs,
+    tributos_novos.cclass_trib as cclass_trib,
+    tributos_novos.vbc_cent as vbc_cent,
+    tributos_novos.cbs_aliq as cbs_aliq_pct,
+    coalesce(tributos_novos.cbs_cent, 0) as cbs_cent,
+    tributos_novos.ibs_uf_aliq as ibs_uf_aliq_pct,
+    coalesce(tributos_novos.ibs_uf_cent, 0) as ibs_uf_cent,
+    tributos_novos.ibs_mun_aliq as ibs_mun_aliq_pct,
+    coalesce(tributos_novos.ibs_mun_cent, 0) as ibs_mun_cent,
+    coalesce(tributos_novos.ibs_uf_cent, 0) + coalesce(tributos_novos.ibs_mun_cent, 0) as ibs_cent,
+    tributos_novos.is_aliq as is_aliq_pct,
+    coalesce(tributos_novos.is_cent, 0) as is_cent,
+    tributos_novos.reducao_aliq_pct as reducao_aliq_pct,
+    _emitted_at,
     _ingerido_em
 from origem

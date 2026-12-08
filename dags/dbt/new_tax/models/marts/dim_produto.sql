@@ -5,10 +5,12 @@ select
     p.ncm,
     p.categoria,
     p.unidade,
-    p.regime_especifico,
-    coalesce(r.reducao_pct, 0) as reducao_pct,
-    r.descricao as descricao_regime,
+    p.beneficio_ibs_cbs,
+    coalesce(b.reducao_pct, 0) as reducao_pct,
+    b.cst_ibs_cbs,
+    b.cclass_trib,
+    b.descricao as descricao_beneficio,
     p.ativo,
     p.atualizado_em
 from {{ ref('stg_produtos') }} as p
-left join {{ ref('reducoes_regime') }} as r on p.regime_especifico = r.regime_especifico
+left join {{ ref('beneficios_ibs_cbs') }} as b on p.beneficio_ibs_cbs = b.beneficio_ibs_cbs

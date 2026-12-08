@@ -13,9 +13,15 @@ select
     cast(date_trunc('month', d.date_day) as date) as competencia,
     quarter(d.date_day) as trimestre,
     dayofweek(d.date_day) as dia_semana,
-    a.cbs_aliq,
-    a.ibs_uf_aliq + a.ibs_mun_aliq as ibs_aliq,
+    a.cbs_aliq_pct,
+    a.ibs_uf_aliq_pct,
+    a.ibs_mun_aliq_pct,
     a.fator_icms_iss,
-    a.pis_cofins_vigente
+    a.pis_cofins_vigente,
+    a.ipi_vigente,
+    a.ibs_cbs_no_total,
+    a.split_habilitado,
+    a.oficial as aliquota_oficial
 from dias as d
-left join {{ ref('aliquotas_transicao') }} as a on year(d.date_day) = a.ano
+left join {{ ref('aliquotas_vigencia') }} as a
+    on cast(d.date_day as date) between a.vigencia_inicio and a.vigencia_fim

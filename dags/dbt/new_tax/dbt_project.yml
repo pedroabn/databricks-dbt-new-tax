@@ -13,15 +13,21 @@ clean-targets: ["target", "dbt_packages"]
 
 vars:
   landing_volume: "/Volumes/{{ env_var('DBT_CATALOG', 'new_tax') }}/landing/raw"
-  ingest_pattern: "*/*.json*"
-  entidades: ["produtos", "participantes", "precos", "notas_fiscais", "itens_nota", "pagamentos"]
+  manifest_path: "/Volumes/{{ env_var('DBT_CATALOG', 'new_tax') }}/landing/raw/_manifest/manifest.json"
+  ingest_pattern: "dt=*/*.json*"
+  entidades: ["produtos", "participantes", "precos", "notas_fiscais", "itens_nota", "pagamentos", "extincoes_debito"]
   ano_inicio_transicao: 2026
   ano_fim_transicao: 2033
+  inicio_apuracao: "2027-01-01"
   meses_alerta_acumulo: 3
 
 models:
   new_tax:
     +file_format: delta
+    bronze:
+      +schema: bronze
+      +materialized: incremental
+      +incremental_strategy: append
     staging:
       +schema: silver
       +materialized: table
@@ -35,17 +41,24 @@ models:
 seeds:
   new_tax:
     +schema: silver
-    aliquotas_transicao:
+    aliquotas_vigencia:
       +column_types:
-        ano: int
-        cbs_aliq: decimal(9,6)
-        ibs_uf_aliq: decimal(9,6)
-        ibs_mun_aliq: decimal(9,6)
-        fator_icms_iss: decimal(9,6)
+        vigencia_inicio: date
+        vigencia_fim: date
+        cbs_aliq_pct: decimal(7,4)
+        ibs_uf_aliq_pct: decimal(7,4)
+        ibs_mun_aliq_pct: decimal(7,4)
+        fator_icms_iss: decimal(7,4)
         pis_cofins_vigente: boolean
-    reducoes_regime:
+        ipi_vigente: boolean
+        ibs_cbs_no_total: boolean
+        split_habilitado: boolean
+        oficial: boolean
+    beneficios_ibs_cbs:
       +column_types:
-        reducao_pct: decimal(9,4)
+        reducao_pct: int
+        cst_ibs_cbs: string
+        cclass_trib: string
 
 tests:
   new_tax:

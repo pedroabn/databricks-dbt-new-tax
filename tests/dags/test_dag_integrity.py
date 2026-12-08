@@ -30,5 +30,5 @@ def test_tags_e_retries(dagbag):
 def test_bronze_antes_da_transformacao(dagbag):
     dag = dagbag.dags[DAG_ID]
     copy_tasks = [t for t in dag.tasks if t.task_id.startswith("bronze.copy_into_")]
-    assert len(copy_tasks) == 6
+    assert len(copy_tasks) == 7
     assert all("source_freshness" in t.downstream_task_ids for t in copy_tasks)
