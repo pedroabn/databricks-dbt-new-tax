@@ -77,6 +77,7 @@ with DAG(
         execution_config=execution_config,
         render_config=RenderConfig(
             test_behavior=TestBehavior.AFTER_EACH,
+            should_detach_multiple_parents_tests=True,
             dbt_executable_path=str(DBT_EXECUTABLE),
             invocation_mode=InvocationMode.SUBPROCESS,
         ),

@@ -13,4 +13,13 @@ extinto as (
 select x.nf_id, x.tributo
 from extinto as x
 inner join destacado as d on x.nf_id = d.nf_id
-where x.extinto_cent > case when x.tributo = 'cbs' then d.cbs_cent else d.ibs_cent end
+{#
+    else -1 em vez de cair no ramo do IBS: um tributo fora de (cbs, ibs) passava a ser
+    comparado com o IBS em silêncio. Agora ele é sinalizado aqui, sem depender do
+    accepted_values de stg_extincoes_debito.
+#}
+where x.extinto_cent > case x.tributo
+        when 'cbs' then d.cbs_cent
+        when 'ibs' then d.ibs_cent
+        else -1
+    end

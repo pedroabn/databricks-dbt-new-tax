@@ -17,10 +17,17 @@
 
 {% macro bronze_tipado(entidade) %}
 with novos as (
-    select *
-    from {{ source('bronze_raw', entidade) }}
+    select bruto.*
+    from {{ source('bronze_raw', entidade) }} as bruto
     {% if is_incremental() %}
-    where _ingerido_em > (select coalesce(max(_ingerido_em), timestamp'1900-01-01') from {{ this }})
+    {#
+        Incremento por arquivo, não por _ingerido_em. _ingerido_em vem de current_timestamp()
+        no COPY INTO e pode repetir entre cargas; com "> max(_ingerido_em)" as linhas que
+        empatassem com o máximo seriam puladas em silêncio. COPY INTO comita arquivo por
+        arquivo, então "arquivo nunca visto" é o recorte exato e idempotente.
+    #}
+    left anti join (select distinct _arquivo_origem from {{ this }}) as visto
+        on bruto._arquivo_origem = visto._arquivo_origem
     {% endif %}
 ),
 

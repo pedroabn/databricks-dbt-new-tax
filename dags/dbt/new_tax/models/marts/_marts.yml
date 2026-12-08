@@ -71,8 +71,11 @@ models:
   - name: mart_preco_final_projetado
     description: >
       Projeção do preço final por produto, UF e vigência de alíquotas (2026 a 2033). Parte do último preço,
-      retira a carga legada efetiva de 2026 (ICMS e PIS/Cofins por dentro), reaplica o que resta deles na
-      vigência, soma IPI enquanto vigente e CBS/IBS por fora (com o benefício) quando entram no total.
+      retira a carga legada efetiva de 2026 (ICMS e PIS/Cofins por dentro) e recompõe o que resta deles na
+      vigência por gross-up (divide por 1 - carga: tributo por dentro incide sobre o preço que ele mesmo
+      forma), soma IPI enquanto vigente e CBS/IBS por fora (com o benefício) quando entram no total.
+      preco_final_cent inclui IPI, que não está em preco_atual_cent (preço de tabela); por isso a
+      variação de 2026 reflete o IPI mesmo sem mudança de regime.
       Simplificação didática: margem constante. aliquota_oficial = false marca alíquota estimada.
     data_tests:
       - dbt_utils.unique_combination_of_columns:

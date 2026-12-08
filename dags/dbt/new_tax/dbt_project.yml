@@ -60,6 +60,6 @@ seeds:
         cst_ibs_cbs: string
         cclass_trib: string
 
-tests:
+data_tests:
   new_tax:
     +store_failures: false

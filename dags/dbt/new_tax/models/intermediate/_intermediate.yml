@@ -36,6 +36,8 @@ models:
       Apuração mensal de CBS/IBS a partir de var('inicio_apuracao'). Débito pela emissão das saídas,
       crédito pela data de extinção do débito nas entradas, retenção do split pela data do pagamento.
       saldo_credor_cent usa S_t = max(0, S_t-1 + crédito + retido - débito), resolvido por soma de prefixo.
+      A série é mensal e densa (sequence de var('inicio_apuracao') até a última competência com movimento),
+      para a contagem de meses consecutivos em fct_apuracao_mensal não emendar meses sem movimento.
     columns:
       - name: competencia
         data_tests: [unique, not_null]
