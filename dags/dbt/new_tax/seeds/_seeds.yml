@@ -1,18 +1,18 @@
 version: 2
 
 seeds:
-  - name: aliquotas_transicao
+  - name: aliquotas_vigencia
     description: >
-      Cronograma da transição da reforma tributária (EC 132/2023 e LC 214/2025). 2026 usa as alíquotas
-      de teste; de 2027 em diante a CBS e o IBS cheios são ESTIMATIVAS de referência, revisar quando o
-      Senado e o Comitê Gestor publicarem as alíquotas oficiais.
+      Parâmetros tributários por vigência, em pontos percentuais (11.2 = 11,2%). Até 2028 seguem o
+      contrato v2.1 do mock; a CBS de 2027 ainda não foi fixada pelo Senado (oficial = false).
+      2029 em diante é projeção para o mart de preço final, não aparece no mock.
     columns:
-      - name: ano
+      - name: vigencia_inicio
         data_tests: [unique, not_null]
-  - name: reducoes_regime
-    description: Reduções de alíquota por regime específico (simplificado).
+  - name: beneficios_ibs_cbs
+    description: Benefícios de IBS/CBS por produto, com o percentual de redução e a classificação tributária.
     columns:
-      - name: regime_especifico
+      - name: beneficio_ibs_cbs
         data_tests: [unique, not_null]
   - name: ufs
     description: Unidades federativas e regiões.

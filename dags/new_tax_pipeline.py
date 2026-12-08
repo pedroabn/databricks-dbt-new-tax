@@ -15,7 +15,15 @@ DBT_PROJECT_DIR = Path(__file__).parent / "dbt" / "new_tax"
 DBT_EXECUTABLE = Path(os.getenv("AIRFLOW_HOME", "/usr/local/airflow")) / "dbt_venv" / "bin" / "dbt"
 DBT_PROFILE = "new_tax"
 DBT_TARGET = os.getenv("DBT_TARGET", "prod")
-ENTIDADES = ("produtos", "participantes", "precos", "notas_fiscais", "itens_nota", "pagamentos")
+ENTIDADES = (
+    "produtos",
+    "participantes",
+    "precos",
+    "notas_fiscais",
+    "itens_nota",
+    "pagamentos",
+    "extincoes_debito",
+)
 DEFAULT_ARGS = {"owner": "pedroabn", "retries": 1, "retry_delay": timedelta(minutes=5)}
 DEBUG_DAG = os.getenv("DEBUG_DAG", "false").lower() == "true"
 
@@ -49,7 +57,7 @@ with DAG(
     max_active_runs=1,
     default_args=DEFAULT_ARGS,
     tags=["dbt", "databricks", "reforma-tributaria"],
-    doc_md="JSON do Volume landing.raw -> bronze (COPY INTO Delta) -> prata -> ouro via dbt/Cosmos.",
+    doc_md="JSON do Volume landing.raw -> bronze raw (COPY INTO) -> bronze tipado -> prata -> ouro via dbt/Cosmos.",
 ) as dag:
     with TaskGroup(group_id="bronze") as bronze:
         for entidade in ENTIDADES:

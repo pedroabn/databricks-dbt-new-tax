@@ -18,4 +18,4 @@ select
     p.parcela,
     p.total_parcelas
 from {{ ref('stg_pagamentos') }} as p
-left join {{ ref('stg_notas_fiscais') }} as n on p.nf_id = n.nf_id
+inner join {{ ref('int_notas_contexto') }} as n on p.nf_id = n.nf_id

@@ -8,9 +8,9 @@ models:
         data_tests: [unique, not_null]
 
   - name: dim_participante
-    description: Dimensão de fornecedores e clientes com região e indicador de crédito integral.
+    description: Dimensão SCD tipo 2 de participantes (próprio, fornecedores, clientes); versao_atual marca a vigente.
     columns:
-      - name: participante_id
+      - name: participante_sk
         data_tests: [unique, not_null]
 
   - name: dim_calendario
@@ -32,6 +32,12 @@ models:
                 field: produto_id
               config:
                 severity: warn
+
+  - name: fct_credito_entrada
+    description: Crédito de CBS/IBS por nota de entrada, separando apropriado (débito extinto) de a apropriar.
+    columns:
+      - name: nf_id
+        data_tests: [unique, not_null]
 
   - name: fct_pagamentos
     description: Fato no grão de pagamento, com valor retido no split e prazo de repasse.
@@ -64,10 +70,11 @@ models:
 
   - name: mart_preco_final_projetado
     description: >
-      Projeção do preço final por produto, UF e ano da transição (2026 a 2033). Parte do preço vigente,
-      retira a carga legada efetiva (por dentro), reaplica o que resta do ICMS e PIS/Cofins no ano e
-      soma CBS/IBS por fora com a redução do regime. Simplificação didática: margem constante.
+      Projeção do preço final por produto, UF e vigência de alíquotas (2026 a 2033). Parte do último preço,
+      retira a carga legada efetiva de 2026 (ICMS e PIS/Cofins por dentro), reaplica o que resta deles na
+      vigência, soma IPI enquanto vigente e CBS/IBS por fora (com o benefício) quando entram no total.
+      Simplificação didática: margem constante. aliquota_oficial = false marca alíquota estimada.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [produto_id, uf, ano]
+            combination_of_columns: [produto_id, uf, vigencia_inicio]

@@ -4,8 +4,20 @@
 
 {% macro dedupe(relacao, chave, ordem='_emitted_at desc, _ingerido_em desc') -%}
     select *
-    from {{ relacao }}
+    from (
+        select *
+        from {{ relacao }}
+        qualify row_number() over (partition by _event_id order by _ingerido_em) = 1
+    )
     qualify row_number() over (partition by {{ chave }} order by {{ ordem }}) = 1
+{%- endmacro %}
+
+{% macro pct(coluna) -%}
+    (cast({{ coluna }} as decimal(20, 8)) / 100)
+{%- endmacro %}
+
+{% macro half_up(expressao) -%}
+    cast(round(cast({{ expressao }} as decimal(38, 8)), 0) as bigint)
 {%- endmacro %}
 
 {% macro safe_div(numerador, denominador) -%}
@@ -13,5 +25,5 @@
 {%- endmacro %}
 
 {% macro metodos_pagamento() -%}
-    {{ return(['pix', 'boleto', 'cartao', 'ted']) }}
+    {{ return(['pix_estatico', 'pix_dinamico', 'boleto', 'cartao', 'ted']) }}
 {%- endmacro %}

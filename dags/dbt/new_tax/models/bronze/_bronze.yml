@@ -1,0 +1,41 @@
+version: 2
+
+sources:
+  - name: bronze_raw
+    description: JSON Lines do Volume landing.raw copiados linha a linha (COPY INTO, FILEFORMAT TEXT) para Delta, sem inferência de tipos.
+    schema: "{{ 'bronze' if target.name == 'prod' else target.schema ~ '_bronze' }}"
+    config:
+      loaded_at_field: _ingerido_em
+      freshness:
+        warn_after: {count: 35, period: day}
+    tables:
+      - name: produtos
+        identifier: produtos_raw
+      - name: participantes
+        identifier: participantes_raw
+      - name: precos
+        identifier: precos_raw
+      - name: notas_fiscais
+        identifier: notas_fiscais_raw
+      - name: itens_nota
+        identifier: itens_nota_raw
+      - name: pagamentos
+        identifier: pagamentos_raw
+      - name: extincoes_debito
+        identifier: extincoes_debito_raw
+
+models:
+  - name: brz_produtos
+    description: Produtos tipados com o schema explícito do contrato v2.1. Mantém duplicatas e versões.
+  - name: brz_participantes
+    description: Participantes tipados. Mantém duplicatas e versões de regime.
+  - name: brz_precos
+    description: Preços tipados.
+  - name: brz_notas_fiscais
+    description: Notas tipadas. Cancelamento chega como segundo evento do mesmo nf_id.
+  - name: brz_itens_nota
+    description: Itens tipados; alíquotas em DECIMAL(7,4) pontos percentuais, sem passar por double.
+  - name: brz_pagamentos
+    description: Pagamentos tipados com o struct split_payment.
+  - name: brz_extincoes_debito
+    description: Extinções de débito de CBS/IBS das notas de entrada (split, recolhimento do fornecedor ou compensação).

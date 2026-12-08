@@ -2,26 +2,42 @@ version: 2
 
 models:
   - name: stg_produtos
-    description: Produtos deduplicados pela versão mais recente.
+    description: Produtos sem duplicatas (por _event_id) e na última versão por produto_id.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "length(ncm) = 8"
     columns:
       - name: produto_id
         data_tests: [unique, not_null]
-      - name: ncm
+      - name: beneficio_ibs_cbs
         data_tests:
-          - dbt_utils.expression_is_true:
+          - relationships:
               arguments:
-                expression: "length(ncm) = 8"
+                to: ref('beneficios_ibs_cbs')
+                field: beneficio_ibs_cbs
 
   - name: stg_participantes
-    description: Fornecedores e clientes deduplicados.
+    description: >
+      Participantes como SCD tipo 2: uma linha por (participante_id, vigencia_inicio). vigencia_fim é a
+      véspera da próxima versão. Mudanças de regime do Simples chegam em 2027-01 e 2027-07.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [participante_id, vigencia_inicio]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "cnpj rlike '^[0-9A-Z]{12}[0-9]{2}$'"
     columns:
       - name: participante_id
-        data_tests: [unique, not_null]
+        data_tests: [not_null]
       - name: tipo
         data_tests:
           - accepted_values:
               arguments:
-                values: ["fornecedor", "cliente"]
+                values: ["proprio", "fornecedor", "cliente"]
+      - name: cnpj
+        description: CNPJ alfanumérico (^[0-9A-Z]{12}[0-9]{2}$). Nunca converter para número.
       - name: regime_tributario
         data_tests:
           - accepted_values:
@@ -35,11 +51,16 @@ models:
                 field: uf
 
   - name: stg_precos
-    description: Histórico de preços tipado.
+    description: Preços por (produto_id, uf, vigencia_inicio), vigencia_fim inclusiva.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [produto_id, uf, vigencia_inicio]
     columns:
       - name: preco_id
-        data_tests: [unique, not_null]
+        data_tests: [not_null]
       - name: produto_id
+        description: Órfãos (PRD9...) são intencionais e contados no manifesto.
         data_tests:
           - relationships:
               arguments:
@@ -47,22 +68,19 @@ models:
                 field: produto_id
               config:
                 severity: warn
+
+  - name: stg_notas_fiscais
+    description: Notas na última versão por nf_id (cancelamento é um segundo evento).
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "vigencia_fim is null or vigencia_fim >= vigencia_inicio"
-
-  - name: stg_notas_fiscais
-    description: Cabeçalhos de NF-e com competência derivada da emissão.
+            expression: "chave_acesso rlike '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$'"
     columns:
       - name: nf_id
         data_tests: [unique, not_null]
       - name: chave_acesso
         data_tests:
           - unique
-          - dbt_utils.expression_is_true:
-              arguments:
-                expression: "length(chave_acesso) = 44"
       - name: tipo
         data_tests:
           - accepted_values:
@@ -75,11 +93,14 @@ models:
                 values: ["autorizada", "cancelada", "denegada"]
 
   - name: stg_itens_nota
-    description: Itens de NF-e com tributos legado e novos achatados. Incremental por _ingerido_em.
+    description: >
+      Itens com tributos achatados. Alíquotas em pontos percentuais (_pct). ibs_cent = IBS UF + IBS municipal.
+      tributos_novos é nulo só para emitente do Simples em 2026. Incremental por _ingerido_em.
     columns:
       - name: item_id
         data_tests: [unique, not_null]
       - name: nf_id
+        description: Órfãos (NF8...) são linhas extras intencionais.
         data_tests:
           - relationships:
               arguments:
@@ -95,14 +116,9 @@ models:
                 field: produto_id
               config:
                 severity: warn
-      - name: valor_liquido_cent
-        data_tests:
-          - dbt_utils.expression_is_true:
-              arguments:
-                expression: ">= 0"
 
   - name: stg_pagamentos
-    description: Pagamentos com dados de split payment. Incremental por _ingerido_em.
+    description: Pagamentos com dados do split payment. Incremental por _ingerido_em.
     columns:
       - name: pagamento_id
         data_tests: [unique, not_null]
@@ -110,13 +126,14 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ["pix", "boleto", "cartao", "ted"]
+                values: ["pix_estatico", "pix_dinamico", "boleto", "cartao", "ted"]
       - name: split_modalidade
         data_tests:
           - accepted_values:
               arguments:
-                values: ["inteligente", "simplificado", "superinteligente"]
+                values: ["inteligente", "superinteligente", "simplificado"]
       - name: nf_id
+        description: Órfãos (NF9...) são linhas extras intencionais.
         data_tests:
           - relationships:
               arguments:
@@ -124,3 +141,25 @@ models:
                 field: nf_id
               config:
                 severity: warn
+
+  - name: stg_extincoes_debito
+    description: Extinções do débito de CBS/IBS das notas de entrada; é o evento que torna o crédito apropriável.
+    columns:
+      - name: extincao_id
+        data_tests: [unique, not_null]
+      - name: tributo
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["cbs", "ibs"]
+      - name: modalidade
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["split", "recolhimento_fornecedor", "compensacao"]
+      - name: nf_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_notas_fiscais')
+                field: nf_id

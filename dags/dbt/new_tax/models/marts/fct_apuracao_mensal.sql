@@ -26,14 +26,13 @@ select
     year(competencia) as ano,
     debito_cbs_cent,
     debito_ibs_cent,
-    credito_cbs_cent,
-    credito_ibs_cent,
-    credito_glosado_cent,
+    credito_cbs_apropriado_cent,
+    credito_ibs_apropriado_cent,
     cbs_retido_split_cent,
     ibs_retido_split_cent,
     greatest(
         0,
-        (debito_cbs_cent + debito_ibs_cent) - (credito_cbs_cent + credito_ibs_cent) - (cbs_retido_split_cent + ibs_retido_split_cent)
+        (debito_cbs_cent + debito_ibs_cent) - (credito_cbs_apropriado_cent + credito_ibs_apropriado_cent) - (cbs_retido_split_cent + ibs_retido_split_cent)
     ) as a_recolher_bruto_cent,
     tributo_legado_saidas_cent,
     saldo_credor_cent,

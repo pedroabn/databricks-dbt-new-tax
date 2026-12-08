@@ -9,7 +9,7 @@
 
 with novos as (
     select *
-    from {{ source('bronze', 'pagamentos') }}
+    from {{ ref('brz_pagamentos') }}
     {% if is_incremental() %}
     where _ingerido_em > (select coalesce(max(_ingerido_em), timestamp'1900-01-01') from {{ this }})
     {% endif %}
@@ -20,18 +20,19 @@ origem as (
 )
 
 select
-    cast(pagamento_id as string) as pagamento_id,
-    cast(nf_id as string) as nf_id,
+    pagamento_id,
+    nf_id,
     lower(metodo) as metodo,
-    cast(valor_pago_cent as bigint) as valor_pago_cent,
-    cast(data_pagamento as timestamp) as data_pagamento_em,
+    valor_pago_cent,
+    data_pagamento as data_pagamento_em,
     cast(data_pagamento as date) as data_pagamento,
-    coalesce(cast(split_payment.aplicado as boolean), false) as split_aplicado,
-    cast(coalesce(split_payment.cbs_retido_cent, 0) as bigint) as cbs_retido_cent,
-    cast(coalesce(split_payment.ibs_retido_cent, 0) as bigint) as ibs_retido_cent,
-    cast(split_payment.data_repasse as date) as data_repasse,
+    coalesce(split_payment.aplicado, false) as split_aplicado,
+    coalesce(split_payment.cbs_retido_cent, 0) as cbs_retido_cent,
+    coalesce(split_payment.ibs_retido_cent, 0) as ibs_retido_cent,
+    split_payment.data_repasse as data_repasse,
     lower(split_payment.modalidade) as split_modalidade,
-    cast(parcela as int) as parcela,
-    cast(total_parcelas as int) as total_parcelas,
+    parcela,
+    total_parcelas,
+    _emitted_at,
     _ingerido_em
 from origem

@@ -7,11 +7,11 @@ carga as (
 ),
 
 produtos as (
-    select produto_id, categoria, regime_especifico, reducao_pct from {{ ref('dim_produto') }}
+    select produto_id, categoria, beneficio_ibs_cbs, reducao_pct from {{ ref('dim_produto') }}
 ),
 
-anos as (
-    select * from {{ ref('aliquotas_transicao') }}
+periodos as (
+    select * from {{ ref('aliquotas_vigencia') }}
 ),
 
 base as (
@@ -19,13 +19,13 @@ base as (
         pr.produto_id,
         pr.uf,
         p.categoria,
-        p.regime_especifico,
+        p.beneficio_ibs_cbs,
         coalesce(p.reducao_pct, 0) as reducao_pct,
         pr.preco_venda_cent as preco_atual_cent,
         coalesce(c.carga_icms, 0) as carga_icms,
         coalesce(c.carga_pis_cofins, 0) as carga_pis_cofins,
         coalesce(c.carga_ipi, 0) as carga_ipi,
-        pr.preco_venda_cent * (1 - coalesce(c.carga_icms, 0) - coalesce(c.carga_pis_cofins, 0) - coalesce(c.carga_ipi, 0)) as preco_sem_tributo_cent
+        pr.preco_venda_cent * (1 - coalesce(c.carga_icms, 0) - coalesce(c.carga_pis_cofins, 0)) as preco_sem_tributo_cent
     from precos as pr
     left join carga as c on pr.produto_id = c.produto_id and pr.uf = c.uf
     left join produtos as p on pr.produto_id = p.produto_id
@@ -34,27 +34,33 @@ base as (
 projetado as (
     select
         b.*,
-        a.ano,
+        a.vigencia_inicio,
+        a.oficial as aliquota_oficial,
         b.preco_sem_tributo_cent * (
             b.carga_icms * a.fator_icms_iss
-            + case when a.pis_cofins_vigente then b.carga_pis_cofins + b.carga_ipi else 0 end
-        ) as tributo_legado_projetado_cent,
-        b.preco_sem_tributo_cent * (a.cbs_aliq + a.ibs_uf_aliq + a.ibs_mun_aliq) * (1 - b.reducao_pct) as tributo_novo_projetado_cent
+            + case when a.pis_cofins_vigente then b.carga_pis_cofins else 0 end
+        ) as tributo_por_dentro_cent,
+        b.preco_sem_tributo_cent * case when a.ipi_vigente then b.carga_ipi else 0 end as ipi_cent,
+        b.preco_sem_tributo_cent * {{ pct('a.cbs_aliq_pct + a.ibs_uf_aliq_pct + a.ibs_mun_aliq_pct') }} * (100 - b.reducao_pct) / 100 as tributo_novo_cent,
+        a.ibs_cbs_no_total
     from base as b
-    cross join anos as a
+    cross join periodos as a
 )
 
 select
     produto_id,
     uf,
-    ano,
+    vigencia_inicio,
+    year(vigencia_inicio) as ano,
+    aliquota_oficial,
     categoria,
-    regime_especifico,
+    beneficio_ibs_cbs,
     reducao_pct,
     preco_atual_cent,
-    cast(round(preco_sem_tributo_cent) as bigint) as preco_sem_tributo_cent,
-    cast(round(tributo_legado_projetado_cent) as bigint) as tributo_legado_projetado_cent,
-    cast(round(tributo_novo_projetado_cent) as bigint) as tributo_novo_projetado_cent,
-    cast(round(preco_sem_tributo_cent + tributo_legado_projetado_cent + tributo_novo_projetado_cent) as bigint) as preco_final_projetado_cent,
-    {{ safe_div('preco_sem_tributo_cent + tributo_legado_projetado_cent + tributo_novo_projetado_cent - preco_atual_cent', 'preco_atual_cent') }} as variacao_vs_atual_pct
+    {{ half_up('preco_sem_tributo_cent') }} as preco_sem_tributo_cent,
+    {{ half_up('tributo_por_dentro_cent') }} as tributo_legado_cent,
+    {{ half_up('ipi_cent') }} as ipi_cent,
+    {{ half_up('tributo_novo_cent') }} as tributo_novo_cent,
+    {{ half_up('preco_sem_tributo_cent + tributo_por_dentro_cent + ipi_cent + case when ibs_cbs_no_total then tributo_novo_cent else 0 end') }} as preco_final_cent,
+    {{ safe_div('preco_sem_tributo_cent + tributo_por_dentro_cent + ipi_cent + case when ibs_cbs_no_total then tributo_novo_cent else 0 end - preco_atual_cent', 'preco_atual_cent') }} as variacao_vs_atual_pct
 from projetado
