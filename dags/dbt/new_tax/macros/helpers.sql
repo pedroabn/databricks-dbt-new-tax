@@ -27,3 +27,7 @@
 {% macro metodos_pagamento() -%}
     {{ return(['pix_estatico', 'pix_dinamico', 'boleto', 'cartao', 'ted']) }}
 {%- endmacro %}
+
+{% macro data_local(coluna) -%}
+    cast(from_utc_timestamp({{ coluna }}, '{{ var("fuso_horario") }}') as date)
+{%- endmacro %}

@@ -20,6 +20,7 @@ vars:
   ano_fim_transicao: 2033
   inicio_apuracao: "2027-01-01"
   meses_alerta_acumulo: 3
+  fuso_horario: "America/Sao_Paulo"
 
 models:
   new_tax:

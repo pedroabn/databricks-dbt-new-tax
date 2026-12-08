@@ -25,7 +25,7 @@ select
     lower(metodo) as metodo,
     valor_pago_cent,
     data_pagamento as data_pagamento_em,
-    cast(data_pagamento as date) as data_pagamento,
+    {{ data_local('data_pagamento') }} as data_pagamento,
     coalesce(split_payment.aplicado, false) as split_aplicado,
     coalesce(split_payment.cbs_retido_cent, 0) as cbs_retido_cent,
     coalesce(split_payment.ibs_retido_cent, 0) as ibs_retido_cent,
